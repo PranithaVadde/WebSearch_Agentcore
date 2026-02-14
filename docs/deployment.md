@@ -739,4 +739,243 @@ Typical costs for moderate usage:
 
 ---
 
+## SearchAgent Deployment
+
+**NEW:** Deploy the SearchAgent specialist for web search capabilities using Tavily API.
+
+### Overview
+
+SearchAgent is a specialized A2A (Agent-to-Agent) service that provides web search functionality to SimpleChatbot. It follows the orchestrator-specialist pattern where the Mainagent delegates search requests to the SearchAgent.
+
+**Architecture:**
+```
+User → Web GUI → Mainagent → SearchAgent → Tavily API
+```
+
+### Prerequisites
+
+1. **Tavily API Key**: Sign up at [tavily.com](https://tavily.com) and get your API key
+2. **AWS CLI**: Configured with credentials
+3. **uv Package Manager**: Installed on your system
+4. **Mainagent Deployed**: Mainagent must be deployed first
+
+### Quick Deploy
+
+**macOS/Linux:**
+```bash
+# Set Tavily API key
+export TAVILY_API_KEY="your-tavily-api-key-here"
+
+# Run setup script
+cd SimpleChatbot
+chmod +x scripts/setup_search_agent.sh
+./scripts/setup_search_agent.sh
+```
+
+**Windows:**
+```cmd
+# Set Tavily API key
+set TAVILY_API_KEY=your-tavily-api-key-here
+
+# Run setup script
+cd SimpleChatbot
+scripts\setup_search_agent.bat
+```
+
+The script will:
+1. Validate prerequisites (AWS CLI, uv, Tavily API key)
+2. Install AgentCore CLI if needed
+3. Configure the SearchAgent
+4. Deploy to AWS Bedrock AgentCore Runtime
+5. Output the SearchAgent URL
+
+### Manual Deployment
+
+```bash
+# Install AgentCore CLI
+uvx bedrock-agentcore-starter-toolkit
+
+# Navigate to SearchAgent directory
+cd agents/searchagent
+
+# Configure SearchAgent
+agentcore configure \
+  --entrypoint search_agent.py \
+  --protocol A2A \
+  --deployment-type direct_code_deploy \
+  --runtime PYTHON_3_13 \
+  --non-interactive
+
+# Deploy with environment variables
+agentcore launch --env TAVILY_API_KEY=$TAVILY_API_KEY
+
+# Get SearchAgent URL
+agentcore status
+```
+
+### Integrate with Mainagent
+
+After deploying SearchAgent, update Mainagent to use it:
+
+```bash
+# Get SearchAgent URL from deployment output
+export SEARCHAGENT_URL="https://your-searchagent-url"
+
+# Redeploy Mainagent with SearchAgent URL
+cd agents/mainagent
+agentcore launch --env SEARCHAGENT_URL=$SEARCHAGENT_URL
+```
+
+### Environment Variables
+
+**SearchAgent:**
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `TAVILY_API_KEY` | Yes | Tavily API key for web search |
+| `AGENTCORE_RUNTIME_URL` | Yes | Auto-set by AgentCore |
+| `AWS_REGION` | Yes | AWS region (default: us-east-1) |
+| `MODEL_ID` | No | Bedrock model ID (default: Claude Sonnet 4.5) |
+
+**Mainagent:**
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SEARCHAGENT_URL` | Yes | SearchAgent A2A endpoint URL |
+| `AWS_REGION` | Yes | AWS region (default: us-east-1) |
+
+### IAM Permissions
+
+**SearchAgent Execution Role:**
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:*:*:log-group:/aws/bedrock/agentcore/searchagent*"
+    }
+  ]
+}
+```
+
+**Mainagent Execution Role (Additional):**
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeAgent",
+      "Resource": "arn:aws:bedrock:*:*:agent/searchagent-*"
+    }
+  ]
+}
+```
+
+### Verify Deployment
+
+```bash
+# Check SearchAgent status
+cd agents/searchagent
+agentcore status
+
+# Test health endpoint
+curl https://your-searchagent-url/ping
+
+# View Agent Card
+curl https://your-searchagent-url/.well-known/agent-card.json
+
+# Test search functionality
+agentcore invoke '{
+  "jsonrpc": "2.0",
+  "method": "search",
+  "params": {
+    "query": "latest AI news",
+    "tool": "tavily_search"
+  },
+  "id": "test-1"
+}'
+```
+
+### Monitoring
+
+**CloudWatch Logs:**
+```bash
+# Tail SearchAgent logs
+aws logs tail /aws/bedrock/agentcore/searchagent --follow
+
+# Filter errors
+aws logs tail /aws/bedrock/agentcore/searchagent \
+  --filter-pattern '{ $.event_type = "error" }'
+
+# View Tavily API calls
+aws logs tail /aws/bedrock/agentcore/searchagent \
+  --filter-pattern '{ $.event_type = "tavily_call" }'
+```
+
+**Metrics:**
+- Request count
+- Latency (p50, p99)
+- Error rate
+- Tavily API call duration
+
+### Troubleshooting
+
+**Issue: "TAVILY_API_KEY not found"**
+```bash
+# Solution: Set environment variable before deployment
+export TAVILY_API_KEY="your-key"
+./scripts/setup_search_agent.sh
+```
+
+**Issue: "Model access denied"**
+```bash
+# Solution: Request Bedrock model access
+# 1. Go to AWS Bedrock console
+# 2. Navigate to "Model access"
+# 3. Request access to Claude Sonnet 4.5
+```
+
+**Issue: "A2A authentication failed"**
+```bash
+# Solution: Grant Mainagent permission to invoke SearchAgent
+# Add IAM policy to Mainagent execution role (see IAM Permissions above)
+```
+
+**Issue: "Tavily API timeout"**
+```bash
+# Solution: Check Tavily service status
+# The agent automatically retries with exponential backoff (3 attempts)
+# If persistent, check CloudWatch logs for details
+```
+
+### Cost Estimate
+
+**Per 1000 Search Requests:**
+- AgentCore Runtime: $0.20 (~2 hours active)
+- Bedrock API: $0.50 (Claude Sonnet 4.5)
+- Tavily API: $1.00 ($0.001 per request)
+- CloudWatch Logs: $0.10 (~1GB)
+- **Total: ~$1.80 per 1000 requests**
+
+### Additional Resources
+
+- [SearchAgent README](../agents/searchagent/README.md)
+- [Multi-Agent Architecture](multi-agent-architecture.md)
+- [Tavily API Documentation](https://docs.tavily.com)
+
+---
+
 **Recommendation:** For new deployments, we recommend using AWS Bedrock AgentCore Runtime for its simplicity, scalability, and built-in features. For existing deployments, the traditional EC2/ECS options remain fully supported.

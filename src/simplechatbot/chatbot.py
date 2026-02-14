@@ -33,20 +33,28 @@ class SimpleChatbot:
         self.model_id = Config.get_model_id(self.model_key)
 
         # Initialize Bedrock Runtime client
-        # boto3 will automatically use credentials from environment variables:
-        # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
+        # boto3 will automatically use credentials in this order:
+        # 1. Environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+        # 2. AWS CLI credentials (~/.aws/credentials)
+        # 3. IAM role (for EC2/ECS/Lambda)
         import os
-        session_kwargs = {
-            "region_name": self.region
-        }
         
-        # Explicitly use environment variables if set
-        if os.getenv("AWS_ACCESS_KEY_ID"):
+        # Only explicitly set credentials if ALL required env vars are present
+        # This allows boto3 to fall back to AWS CLI credentials if env vars are missing/expired
+        has_env_creds = (
+            os.getenv("AWS_ACCESS_KEY_ID") and 
+            os.getenv("AWS_SECRET_ACCESS_KEY")
+        )
+        
+        session_kwargs = {"region_name": self.region}
+        
+        if has_env_creds:
+            # Use environment variables if present
             session_kwargs["aws_access_key_id"] = os.getenv("AWS_ACCESS_KEY_ID")
-        if os.getenv("AWS_SECRET_ACCESS_KEY"):
             session_kwargs["aws_secret_access_key"] = os.getenv("AWS_SECRET_ACCESS_KEY")
-        if os.getenv("AWS_SESSION_TOKEN"):
-            session_kwargs["aws_session_token"] = os.getenv("AWS_SESSION_TOKEN")
+            if os.getenv("AWS_SESSION_TOKEN"):
+                session_kwargs["aws_session_token"] = os.getenv("AWS_SESSION_TOKEN")
+        # Otherwise, boto3 will use AWS CLI credentials automatically
         
         session = boto3.Session(**session_kwargs)
         

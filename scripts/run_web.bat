@@ -5,8 +5,9 @@ REM This script activates the virtual environment, installs dependencies, and la
 echo SimpleChatbot Web GUI Runner
 echo ============================
 
-REM Set AWS credentials
-call "%~dp0set_aws_credentials.bat"
+REM Note: Using AWS CLI credentials from ~/.aws/credentials
+REM If you need to use specific credentials, edit scripts/set_aws_credentials.bat
+REM call "%~dp0set_aws_credentials.bat"
 
 REM Navigate to project root
 cd /d "%~dp0\.."

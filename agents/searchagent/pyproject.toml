@@ -1,0 +1,22 @@
+[project]
+name = "searchagent"
+version = "1.0.0"
+description = "SimpleChatbot SearchAgent for web search using Tavily API"
+requires-python = ">=3.10"
+dependencies = [
+    "strands-agents",
+    "bedrock-agentcore",
+    "tavily-python",
+    "fastapi",
+    "boto3",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+observability = [
+    "aws-opentelemetry-distro>=0.10.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -33,6 +33,10 @@ SimpleChatbot is an enterprise-grade conversational AI application that leverage
 
 ## 🏗️ Architecture
 
+### Multi-Agent Architecture
+
+SimpleChatbot uses an **orchestrator-specialist pattern** with multiple AI agents:
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     User Interfaces                          │
@@ -52,10 +56,23 @@ SimpleChatbot is an enterprise-grade conversational AI application that leverage
         ┌──────────────────┼──────────────────┐
         │                  │                  │
 ┌───────▼────────┐  ┌──────▼──────┐  ┌───────▼────────┐
-│  AWS Bedrock   │  │  AgentCore  │  │   Mainagent    │
-│   Runtime API  │  │   Runtime   │  │ (Strands SDK)  │
-└────────────────┘  └─────────────┘  └────────────────┘
+│  Mainagent     │  │ SearchAgent │  │  AgentCore     │
+│ (Orchestrator) │  │ (Specialist)│  │   Runtime      │
+└───────┬────────┘  └──────┬──────┘  └────────────────┘
+        │                  │
+        │    A2A Protocol  │
+        └──────────────────┘
+        │                  │
+┌───────▼────────┐  ┌──────▼──────┐
+│  AWS Bedrock   │  │  Tavily API │
+│   (Claude)     │  │ (Web Search)│
+└────────────────┘  └─────────────┘
 ```
+
+**Agents:**
+- **Mainagent (Orchestrator)**: Coordinates user requests and delegates to specialists
+- **SearchAgent (Specialist)**: Provides web search capabilities using Tavily API
+- **A2A Protocol**: JSON-RPC 2.0 over HTTP with IAM authentication
 
 
 ## ✨ Features
@@ -65,6 +82,7 @@ SimpleChatbot is an enterprise-grade conversational AI application that leverage
 - Real-time chat with streaming responses
 - Model selector for switching between Claude variants
 - Conversation history with context preservation
+- **Web search with clickable source links**
 - Mobile-optimized design
 - Comprehensive error handling and user feedback
 - Loading states and progress indicators
@@ -76,14 +94,31 @@ SimpleChatbot is an enterprise-grade conversational AI application that leverage
 - Minimal resource footprint
 - Session-based conversation history
 
+### 🔍 Web Search Capabilities
+- **Web search toggle** in the UI for enabling/disabling search
+- **Real-time web search** powered by Tavily API
+- **Source citations** with clickable links in web interface
+- **Search indicator** showing when web search is active
+- **Four specialized tools**:
+  - `tavily_search`: Advanced web search
+  - `tavily_extract`: Extract content from URLs
+  - `tavily_crawl`: Crawl and analyze websites
+  - `tavily_map`: Map search result relationships
+- **Automatic source validation** and ranking
+- **Multi-agent architecture** with SearchAgent specialist
+- **Session persistence** for toggle state
+
 ### 🔧 AgentCore Integration
+- **Multi-Agent Architecture**: Orchestrator-specialist pattern
 - **Mainagent Implementation**: Built with Strands Agents framework
+- **SearchAgent Integration**: Specialized web search agent via A2A protocol
 - **Direct Code Deploy**: Python 3.13 runtime support
 - **Structured Logging**: CloudWatch-compatible JSON logging
 - **Error Handling**: Comprehensive exception management with retry logic
 - **Memory Management**: Short-term memory (STM_ONLY) with 30-day retention
 - **Observability**: CloudWatch logs and metrics integration
 - **IAM Authorization**: Secure identity-based access control
+- **A2A Protocol**: JSON-RPC 2.0 for agent-to-agent communication
 
 ### 🛡️ Security & Reliability
 - Environment-based credential management
@@ -113,6 +148,7 @@ SimpleChatbot is an enterprise-grade conversational AI application that leverage
 | AWS CLI | Latest | Credential management |
 | uv | Latest | AgentCore CLI (optional) |
 | Git | Latest | Repository cloning |
+| Tavily API Key | - | Web search (optional) |
 
 ### AWS Setup
 
@@ -175,6 +211,52 @@ chmod +x scripts/run_web.sh
 
 Access the application at `http://localhost:5000`
 
+### SearchAgent Quick Start (Optional)
+
+Enable web search capabilities by deploying the SearchAgent:
+
+**Prerequisites:**
+1. Get a Tavily API key from [tavily.com](https://tavily.com)
+2. Mainagent must be deployed first
+
+**Deploy SearchAgent:**
+
+```bash
+# Set Tavily API key
+export TAVILY_API_KEY="your-tavily-api-key"
+
+# Windows
+set TAVILY_API_KEY=your-tavily-api-key
+
+# Run setup script
+# Linux/macOS
+chmod +x scripts/setup_search_agent.sh
+./scripts/setup_search_agent.sh
+
+# Windows
+scripts\setup_search_agent.bat
+```
+
+**Integrate with Mainagent:**
+
+```bash
+# Get SearchAgent URL from deployment output
+export SEARCHAGENT_URL="https://your-searchagent-url"
+
+# Redeploy Mainagent with SearchAgent URL
+cd agents/mainagent
+agentcore launch --env SEARCHAGENT_URL=$SEARCHAGENT_URL
+```
+
+**Test Web Search:**
+
+Ask the chatbot questions like:
+- "What's the latest news on AI?"
+- "Search for quantum computing breakthroughs"
+- "What are the current trends in machine learning?"
+
+The chatbot will use SearchAgent to fetch real-time information and display clickable source links.
+
 #### Option 2: Manual Installation
 
 ```bash
@@ -209,10 +291,12 @@ scripts\run_web.bat
 
 **Features:**
 - Select Claude model from dropdown (Sonnet 4.5, Sonnet 4, Haiku 3.5, Opus 4)
+- **Toggle web search** on/off with the slider in the header
 - Type message and press Enter or click Send
-- View formatted conversation history
-- Real-time loading indicators
+- View formatted conversation history with source links (when web search enabled)
+- Real-time loading indicators and search status
 - Error notifications with actionable messages
+- Mobile-responsive design
 
 **Keyboard Shortcuts:**
 - `Enter`: Send message
@@ -358,7 +442,7 @@ aws logs tail /aws/bedrock/agentcore/mainagent --follow
 aws bedrock-agent list-memories
 ```
 
-For detailed deployment instructions, see [AGENTCORE_DEPLOYMENT_STATUS.md](AGENTCORE_DEPLOYMENT_STATUS.md)
+For detailed deployment instructions, see [docs/deployment.md](docs/deployment.md)
 
 
 ## ⚙️ Configuration
@@ -425,18 +509,27 @@ SimpleChatbot/
 ├── .gitignore                          # Git ignore patterns
 ├── .env.example                        # Environment template
 ├── pyproject.toml                      # Project configuration
-├── RELEASE_NOTES.md                    # Version history
-├── AGENTCORE_DEPLOYMENT_STATUS.md      # AgentCore deployment guide
-├── PRODUCTION_CHECKLIST.md             # Pre-deployment checklist
-├── PRODUCTION_READY.md                 # Production readiness confirmation
+├── .bedrock_agentcore.yaml             # AgentCore configuration
 │
-├── agents/                             # AgentCore integration
-│   └── mainagent/
+├── .bedrock_agentcore/                 # AgentCore build artifacts
+│   └── agents_mainagent_main_agent/
+│
+├── agents/                             # AgentCore agents
+│   ├── mainagent/                      # Main orchestrator agent
+│   │   ├── __init__.py
+│   │   ├── main_agent.py               # Strands Agents implementation
+│   │   ├── logger.py                   # Structured logging
+│   │   ├── errors.py                   # Custom exceptions
+│   │   ├── retry.py                    # Retry logic
+│   │   ├── models.py                   # Data models
+│   │   ├── pyproject.toml              # Agent dependencies
+│   │   └── uv.lock                     # Dependency lock file
+│   └── searchagent/                    # Web search specialist agent
 │       ├── __init__.py
-│       ├── main_agent.py               # Strands Agents implementation
+│       ├── search_agent.py             # Search agent implementation
+│       ├── tavily_tools.py             # Tavily API integration
 │       ├── logger.py                   # Structured logging
 │       ├── errors.py                   # Custom exceptions
-│       ├── retry.py                    # Retry logic
 │       ├── models.py                   # Data models
 │       ├── pyproject.toml              # Agent dependencies
 │       └── uv.lock                     # Dependency lock file
@@ -445,9 +538,8 @@ SimpleChatbot/
 │   ├── run.bat / run.sh                # CLI launcher
 │   ├── run_web.bat / run_web.sh        # Web launcher
 │   ├── setup_main_agents.bat / .sh     # AgentCore setup
-│   ├── set_aws_credentials.*.example   # Credential templates
-│   ├── README.md                       # Scripts documentation
-│   └── QUICK_START.md                  # Quick start guide
+│   ├── setup_search_agent.bat / .sh    # SearchAgent setup
+│   └── set_aws_credentials.*.example   # Credential templates
 │
 ├── src/simplechatbot/                  # Main application
 │   ├── __init__.py
@@ -458,17 +550,31 @@ SimpleChatbot/
 │       ├── __init__.py
 │       ├── app.py                      # Flask application
 │       ├── static/
-│       │   ├── css/style.css           # Styles
-│       │   ├── js/chat.js              # Frontend logic
+│       │   ├── css/style.css           # Styles with web search UI
+│       │   ├── js/chat.js              # Frontend logic with search
 │       │   └── images/logo.svg         # Logo
 │       └── templates/
 │           ├── base.html               # Base template
-│           └── index.html              # Main page
+│           └── index.html              # Main page with search toggle
 │
-└── docs/                               # Documentation
-    ├── setup.md                        # Setup guide
-    ├── api.md                          # API reference
-    └── deployment.md                   # Deployment guide
+├── docs/                               # Documentation
+│   ├── setup.md                        # Setup guide
+│   ├── api.md                          # API reference
+│   ├── deployment.md                   # Deployment guide
+│   └── multi-agent-architecture.md     # Architecture documentation
+│
+└── .kiro/                              # Kiro IDE configuration
+    ├── specs/                          # Feature specifications
+    │   ├── main-agent/
+    │   │   ├── requirements.md
+    │   │   ├── design.md
+    │   │   └── tasks.md
+    │   └── search-agent/
+    │       ├── requirements.md
+    │       ├── design.md
+    │       └── tasks.md
+    └── settings/
+        └── mcp.json                    # MCP configuration
 ```
 
 
@@ -595,10 +701,7 @@ spec:
 | [Setup Guide](docs/setup.md) | Detailed installation and configuration |
 | [API Documentation](docs/api.md) | API reference and code examples |
 | [Deployment Guide](docs/deployment.md) | Production deployment strategies |
-| [AgentCore Status](AGENTCORE_DEPLOYMENT_STATUS.md) | AgentCore deployment details |
-| [Production Checklist](PRODUCTION_CHECKLIST.md) | Pre-deployment verification |
-| [Quick Start](scripts/QUICK_START.md) | Fast setup guide |
-| [Scripts README](scripts/README.md) | Script documentation |
+| [Multi-Agent Architecture](docs/multi-agent-architecture.md) | Agent architecture details |
 
 ## 🔒 Security
 
@@ -833,6 +936,8 @@ Feature requests are welcome! Please:
 
 - [x] Core chatbot functionality
 - [x] Web and CLI interfaces
+- [x] Multi-agent architecture with SearchAgent
+- [x] Web search with Tavily API integration
 - [x] AgentCore integration
 - [x] Production documentation
 - [x] Security hardening
@@ -848,7 +953,7 @@ If you find this project useful, please consider giving it a star! ⭐
 
 ## 📈 Version History
 
-See [RELEASE_NOTES.md](RELEASE_NOTES.md) for detailed version history and changelog.
+See release history in the GitHub releases page.
 
 **Current Version**: 1.0.0  
 **Release Date**: February 2026  

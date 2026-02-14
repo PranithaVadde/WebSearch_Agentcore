@@ -64,10 +64,12 @@ class AgentResponse:
         response: Agent's response text (required)
         conversation_id: Conversation identifier (required)
         metadata: Response metadata (required)
+        sources: List of source metadata from web searches (optional)
     """
     response: str
     conversation_id: str
     metadata: Dict[str, Any]
+    sources: list = field(default_factory=list)
     
     def to_json(self) -> Dict[str, Any]:
         """
@@ -81,6 +83,7 @@ class AgentResponse:
             "conversation_id": self.conversation_id,
             "metadata": {
                 **self.metadata,
+                "sources": self.sources,
                 "timestamp": datetime.utcnow().isoformat()
             }
         }
@@ -97,12 +100,31 @@ class AgentConfiguration:
         max_tokens: Maximum tokens to generate
         temperature: Sampling temperature
         system_prompt: System prompt for the agent
+        searchagent_arn: ARN for SearchAgent AgentCore Runtime (optional)
     """
     model_id: str = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
     region_name: str = "us-east-1"
     max_tokens: int = 4096
     temperature: float = 0.7
-    system_prompt: str = "You are a helpful AI assistant."
+    system_prompt: str = """You are a helpful AI assistant with access to web search capabilities.
+
+You have access to a search_web tool that can search the internet for current information.
+
+Use the search_web tool when:
+- User asks for current information, news, or recent events
+- User requests information about specific websites or URLs  
+- User needs up-to-date facts, statistics, or data
+- User asks "what's the latest" or "current status" of something
+- You need to verify or supplement your knowledge with current information
+
+When you receive search results:
+1. Synthesize the information into a clear, helpful response
+2. Always cite the sources by mentioning the URLs or titles
+3. If sources are provided, reference them in your answer
+4. Be transparent about what information comes from the search
+
+For general questions that don't require current information, answer directly from your knowledge."""
+    searchagent_arn: Optional[str] = None
     
     @classmethod
     def from_environment(cls) -> "AgentConfiguration":
@@ -117,5 +139,6 @@ class AgentConfiguration:
             region_name=os.getenv("AWS_REGION", cls.region_name),
             max_tokens=int(os.getenv("MAX_TOKENS", str(cls.max_tokens))),
             temperature=float(os.getenv("TEMPERATURE", str(cls.temperature))),
-            system_prompt=os.getenv("SYSTEM_PROMPT", cls.system_prompt)
+            system_prompt=os.getenv("SYSTEM_PROMPT", cls.system_prompt),
+            searchagent_arn=os.getenv("SEARCHAGENT_ARN")
         )

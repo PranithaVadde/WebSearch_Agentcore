@@ -7,8 +7,16 @@ class ChatApp {
         this.sendButton = document.getElementById('send-button');
         this.clearButton = document.getElementById('clear-button');
         this.modelSelect = document.getElementById('model-select');
+        this.webSearchToggle = document.getElementById('web-search-toggle');
+        this.searchIndicator = document.getElementById('search-indicator');
         
         this.isLoading = false;
+        
+        // Load saved toggle state from sessionStorage
+        const savedToggleState = sessionStorage.getItem('webSearchEnabled');
+        if (savedToggleState !== null) {
+            this.webSearchToggle.checked = savedToggleState === 'true';
+        }
         
         this.init();
     }
@@ -17,6 +25,11 @@ class ChatApp {
         // Event listeners
         this.sendButton.addEventListener('click', () => this.sendMessage());
         this.clearButton.addEventListener('click', () => this.clearConversation());
+        
+        // Web search toggle - save state to sessionStorage
+        this.webSearchToggle.addEventListener('change', () => {
+            sessionStorage.setItem('webSearchEnabled', this.webSearchToggle.checked);
+        });
         
         this.userInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -49,6 +62,12 @@ class ChatApp {
         // Add user message to chat
         this.addMessage(message, 'user');
         
+        // Show search indicator if web search is enabled
+        const webSearchEnabled = this.webSearchToggle.checked;
+        if (webSearchEnabled) {
+            this.searchIndicator.style.display = 'flex';
+        }
+        
         // Show loading indicator
         const loadingId = this.showLoading();
         
@@ -63,23 +82,29 @@ class ChatApp {
                 },
                 body: JSON.stringify({
                     message: message,
-                    model: this.modelSelect.value
+                    model: this.modelSelect.value,
+                    web_search: webSearchEnabled
                 }),
             });
             
             const data = await response.json();
             
+            // Hide search indicator
+            this.searchIndicator.style.display = 'none';
+            
             // Remove loading indicator
             this.removeLoading(loadingId);
             
             if (response.ok) {
-                // Add assistant response
-                this.addMessage(data.response, 'assistant');
+                // Add assistant response with sources
+                const sources = data.metadata?.sources || [];
+                this.addMessage(data.response, 'assistant', sources);
             } else {
                 // Show error
                 this.showError(data.error || 'An error occurred');
             }
         } catch (error) {
+            this.searchIndicator.style.display = 'none';
             this.removeLoading(loadingId);
             this.showError('Network error: ' + error.message);
         } finally {
@@ -88,7 +113,7 @@ class ChatApp {
         }
     }
     
-    addMessage(text, role) {
+    addMessage(text, role, sources = []) {
         // Remove welcome message if it exists
         const welcomeMessage = this.chatMessages.querySelector('.welcome-message');
         if (welcomeMessage) {
@@ -113,6 +138,13 @@ class ChatApp {
         textDiv.innerHTML = formattedText;
         
         content.appendChild(textDiv);
+        
+        // Add sources if present (only for assistant messages)
+        if (role === 'assistant' && sources && sources.length > 0) {
+            const sourcesSection = this.renderSources(sources);
+            content.appendChild(sourcesSection);
+        }
+        
         messageDiv.appendChild(avatar);
         messageDiv.appendChild(content);
         
@@ -143,6 +175,73 @@ class ChatApp {
         formatted = formatted.replace(/\n/g, '<br>');
         
         return formatted;
+    }
+    
+    renderSources(sources) {
+        // Create collapsible sources section
+        const sourcesContainer = document.createElement('div');
+        sourcesContainer.className = 'sources-container';
+        
+        const sourcesHeader = document.createElement('div');
+        sourcesHeader.className = 'sources-header';
+        sourcesHeader.innerHTML = `
+            <span class="sources-title">Sources (${sources.length})</span>
+            <span class="sources-toggle">▼</span>
+        `;
+        
+        const sourcesContent = document.createElement('div');
+        sourcesContent.className = 'sources-content';
+        
+        // Render source badges
+        sources.forEach((source, index) => {
+            const badge = this.createSourceBadge(source, index + 1);
+            sourcesContent.appendChild(badge);
+        });
+        
+        // Toggle functionality
+        sourcesHeader.addEventListener('click', () => {
+            sourcesContent.classList.toggle('collapsed');
+            const toggle = sourcesHeader.querySelector('.sources-toggle');
+            toggle.textContent = sourcesContent.classList.contains('collapsed') ? '▶' : '▼';
+        });
+        
+        sourcesContainer.appendChild(sourcesHeader);
+        sourcesContainer.appendChild(sourcesContent);
+        
+        return sourcesContainer;
+    }
+    
+    createSourceBadge(source, index) {
+        const badge = document.createElement('a');
+        badge.className = 'source-badge';
+        badge.href = source.url;
+        badge.target = '_blank';
+        badge.rel = 'noopener noreferrer';
+        
+        const badgeNumber = document.createElement('span');
+        badgeNumber.className = 'source-badge-number';
+        badgeNumber.textContent = index;
+        
+        const badgeContent = document.createElement('div');
+        badgeContent.className = 'source-badge-content';
+        
+        const badgeTitle = document.createElement('div');
+        badgeTitle.className = 'source-badge-title';
+        badgeTitle.textContent = source.title || 'Untitled';
+        
+        const badgeSnippet = document.createElement('div');
+        badgeSnippet.className = 'source-badge-snippet';
+        badgeSnippet.textContent = source.snippet || '';
+        
+        badgeContent.appendChild(badgeTitle);
+        if (source.snippet) {
+            badgeContent.appendChild(badgeSnippet);
+        }
+        
+        badge.appendChild(badgeNumber);
+        badge.appendChild(badgeContent);
+        
+        return badge;
     }
     
     showLoading() {

@@ -20,6 +20,11 @@ from simplechatbot.config import Config
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(32)
 
+# Disable caching in development
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
+if app.config.get('ENV') == 'development':
+    app.config['TEMPLATES_AUTO_RELOAD'] = True
+
 # Store chatbot instances per session
 chatbots: Dict[str, SimpleChatbot] = {}
 
@@ -55,6 +60,17 @@ def index() -> str:
     return render_template("index.html", models=models, default_model=default_model)
 
 
+@app.route("/test")
+def test_page() -> str:
+    """
+    Render test page to verify features.
+
+    Returns:
+        Rendered test template
+    """
+    return render_template("test.html")
+
+
 @app.route("/api/chat", methods=["POST"])
 def chat() -> Any:
     """
@@ -63,7 +79,8 @@ def chat() -> Any:
     Expected JSON payload:
         {
             "message": "user message text",
-            "model": "model-key" (optional)
+            "model": "model-key" (optional),
+            "web_search": true/false (optional)
         }
 
     Returns:
@@ -90,14 +107,25 @@ def chat() -> Any:
             except ValueError as e:
                 return jsonify({"error": str(e)}), 400
 
+        # Check if web search is enabled
+        web_search_enabled = data.get("web_search", False)
+        
         # Get response from chatbot
+        # Note: web_search parameter will be used when SearchAgent integration is complete
         response = chatbot.get_response(user_message)
-
-        return jsonify({
+        
+        # Prepare response with metadata
+        response_data = {
             "response": response,
             "model": chatbot.model_key,
-            "model_name": Config.get_model_name(chatbot.model_key)
-        })
+            "model_name": Config.get_model_name(chatbot.model_key),
+            "metadata": {
+                "web_search_enabled": web_search_enabled,
+                "sources": []  # Will be populated when SearchAgent is integrated
+            }
+        }
+
+        return jsonify(response_data)
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500

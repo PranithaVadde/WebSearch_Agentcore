@@ -117,6 +117,81 @@ body {
     font-weight: 500;
 }
 
+.controls-container {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-lg);
+}
+
+.web-search-toggle-container {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+}
+
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.3);
+    transition: 0.3s;
+    border-radius: 24px;
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.3s;
+    border-radius: 50%;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+    background-color: var(--primary-color);
+}
+
+.toggle-switch input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+}
+
+.toggle-switch input:focus + .toggle-slider {
+    box-shadow: 0 0 0 2px rgba(255, 153, 0, 0.3);
+}
+
+.toggle-label {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+}
+
+.toggle-label svg {
+    flex-shrink: 0;
+}
+
 .model-select {
     padding: var(--spacing-sm) var(--spacing-md);
     border: 1px solid rgba(255, 255, 255, 0.3);
@@ -308,6 +383,43 @@ body {
     border-top: 1px solid var(--border-color);
 }
 
+.search-indicator {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: linear-gradient(90deg, #E3F2FD 0%, #BBDEFB 100%);
+    border: 1px solid #90CAF9;
+    border-radius: var(--radius-md);
+    color: #1976D2;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: var(--spacing-sm);
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.search-indicator .search-icon {
+    animation: rotate 2s linear infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+@keyframes rotate {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .input-wrapper {
     display: flex;
     gap: var(--spacing-sm);
@@ -386,12 +498,24 @@ body {
         align-items: flex-start;
     }
     
+    .controls-container {
+        width: 100%;
+        flex-direction: column;
+        gap: var(--spacing-md);
+        align-items: stretch;
+    }
+    
     .model-selector-container {
         width: 100%;
     }
     
     .model-select {
         flex: 1;
+    }
+    
+    .web-search-toggle-container {
+        justify-content: space-between;
+        width: 100%;
     }
     
     .chat-messages {
@@ -406,6 +530,11 @@ body {
         width: 32px;
         height: 32px;
         font-size: 0.875rem;
+    }
+    
+    .search-indicator {
+        font-size: 0.8125rem;
+        padding: var(--spacing-xs) var(--spacing-sm);
     }
 }
 
@@ -425,4 +554,146 @@ body {
 
 .chat-messages::-webkit-scrollbar-thumb:hover {
     background: var(--text-secondary);
+}
+
+/* Sources Section */
+.sources-container {
+    margin-top: var(--spacing-md);
+    border-top: 1px solid var(--border-color);
+    padding-top: var(--spacing-md);
+}
+
+.sources-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    padding: var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    transition: background 0.2s;
+    user-select: none;
+}
+
+.sources-header:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.sources-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.sources-toggle {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    transition: transform 0.2s;
+}
+
+.sources-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+    max-height: 400px;
+    overflow-y: auto;
+    transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
+}
+
+.sources-content.collapsed {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.source-badge {
+    display: flex;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.source-badge:hover {
+    background: var(--amazon-gray);
+    border-color: var(--primary-color);
+    transform: translateX(4px);
+    box-shadow: var(--shadow-sm);
+}
+
+.source-badge-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: var(--primary-color);
+    color: white;
+    border-radius: 50%;
+    font-size: 0.75rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.source-badge-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.source-badge-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: var(--secondary-color);
+    margin-bottom: var(--spacing-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.source-badge-snippet {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* User message sources styling (if needed) */
+.user-message .sources-container {
+    border-top-color: rgba(255, 255, 255, 0.3);
+}
+
+.user-message .sources-title,
+.user-message .sources-toggle {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.user-message .sources-header:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.user-message .source-badge {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: white;
+}
+
+.user-message .source-badge:hover {
+    background: rgba(255, 255, 255, 0.3);
+    border-color: white;
+}
+
+.user-message .source-badge-title {
+    color: white;
+}
+
+.user-message .source-badge-snippet {
+    color: rgba(255, 255, 255, 0.8);
 }
